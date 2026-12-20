@@ -263,6 +263,8 @@ fast_mode = true
 
 ## 部署方式
 
+> **Fork 版部署说明**：本 fork 使用容器镜像 `ghcr.io/kiritoko1029/sub2api`，脚本安装与内置更新（v0.2.31 起）均指向 fork 仓库。若从原版 Docker Compose 部署切换，只需修改 `image` 行并重新拉取、重建 `sub2api` 容器；完整步骤、镜像标签、版本确认及更新/回滚说明见 [deploy/FORK_DEPLOY.md](deploy/FORK_DEPLOY.md)。
+
 ### 方式一：脚本安装（推荐）
 
 一键安装脚本，自动从 GitHub Releases 下载预编译的二进制文件。
@@ -277,7 +279,7 @@ fast_mode = true
 #### 安装步骤
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash
+curl -sSL https://raw.githubusercontent.com/kiritoko1029/sub2api/main/deploy/install.sh | sudo bash
 ```
 
 脚本会自动：
@@ -327,7 +329,7 @@ sudo journalctl -u sub2api -f
 sudo systemctl restart sub2api
 
 # 卸载
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash -s -- uninstall -y
+curl -sSL https://raw.githubusercontent.com/kiritoko1029/sub2api/main/deploy/install.sh | sudo bash -s -- uninstall -y
 ```
 
 ---
@@ -350,7 +352,7 @@ curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install
 mkdir -p sub2api-deploy && cd sub2api-deploy
 
 # 下载并运行部署准备脚本
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/docker-deploy.sh | bash
+curl -sSL https://raw.githubusercontent.com/kiritoko1029/sub2api/main/deploy/docker-deploy.sh | bash
 
 # 启动服务
 docker compose up -d
@@ -372,7 +374,7 @@ docker compose logs -f sub2api
 
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/Wei-Shaw/sub2api.git
+git clone https://github.com/kiritoko1029/sub2api.git
 cd sub2api/deploy
 
 # 2. 复制环境配置文件
@@ -516,7 +518,7 @@ rm -rf data/ postgres_data/ redis_data/
 Apple 芯片 Mac 在 macOS 26 上可使用 Apple `container` 1.1.0 或更高版本运行完整的 Sub2API、PostgreSQL 和 Redis：
 
 ```bash
-git clone https://github.com/Wei-Shaw/sub2api.git
+git clone https://github.com/kiritoko1029/sub2api.git
 cd sub2api/deploy
 ./apple-container.sh init
 ./apple-container.sh up
@@ -542,7 +544,7 @@ cd sub2api/deploy
 
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/Wei-Shaw/sub2api.git
+git clone https://github.com/kiritoko1029/sub2api.git
 cd sub2api
 
 # 2. 安装 pnpm（如果还没有安装）

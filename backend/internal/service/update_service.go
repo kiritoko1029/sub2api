@@ -30,7 +30,9 @@ var (
 const (
 	updateCacheKey = "update_check_cache"
 	updateCacheTTL = 1200 // 20 minutes
-	githubRepo     = "Wei-Shaw/sub2api"
+	// githubRepo is the fork that publishes the release archives and checksums
+	// consumed by update checks, in-place updates, and rollback lookups.
+	githubRepo = "kiritoko1029/sub2api"
 
 	// Security: allowed download domains for updates
 	allowedDownloadHost = "github.com"
