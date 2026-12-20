@@ -14,6 +14,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/util/responseheaders"
 	"github.com/gin-gonic/gin"
@@ -35,6 +36,7 @@ func (s *GatewayService) ForwardAsResponses(
 	body []byte,
 	parsed *ParsedRequest,
 ) (*ForwardResult, error) {
+	body = filterDeepSeekRequest(body, account)
 	startTime := time.Now()
 	if err := rejectGeminiAccountOnAnthropicChain(account); err != nil {
 		return nil, err
@@ -886,10 +888,32 @@ func appendRawJSON(existing json.RawMessage, fragment string) json.RawMessage {
 	return json.RawMessage(string(existing) + fragment)
 }
 
+func writeResponsesStreamError(c *gin.Context, statusCode int, code, message string) bool {
+	// A slot-wait keepalive may have committed HTTP 200 text/event-stream
+	// headers already; the error must then be a response.failed SSE frame
+	// instead of a bare JSON body.
+	if !gatewaySSEStarted(c) {
+		return false
+	}
+	MarkResponseCommitted(c)
+	MarkOpsStreamError(c, code, message, statusCode)
+	model := ""
+	if c.Request != nil {
+		ctx := c.Request.Context()
+		model, _ = ctx.Value(ctxkey.Model).(string)
+		model = compositeClientModel(ctx, model)
+	}
+	source, _ := json.Marshal(gin.H{"error": gin.H{"code": code, "message": message}})
+	_, _ = fmt.Fprint(c.Writer, buildOpenAIResponseFailedSSE("", model, 0, source, message))
+	c.Writer.Flush()
+	return true
+}
+
 // writeResponsesError writes an error response in OpenAI Responses API format.
-// When a slot-wait keepalive has already committed HTTP 200 text/event-stream
-// headers, emit a protocol-compliant response.failed SSE frame.
 func writeResponsesError(c *gin.Context, statusCode int, code, message string) {
+	if writeResponsesStreamError(c, statusCode, code, message) {
+		return
+	}
 	MarkResponseCommitted(c)
 	if gatewaySSEStarted(c) {
 		writePreOutputResponsesFailedSSE(c, statusCode, code, message)

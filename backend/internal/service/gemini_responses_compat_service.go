@@ -41,6 +41,7 @@ func (s *GeminiMessagesCompatService) ForwardAsResponses(
 	body []byte,
 ) (*ForwardResult, error) {
 	startTime := time.Now()
+	body = filterDeepSeekRequest(body, account)
 
 	normalizedBody, normalized, err := normalizeOpenAIResponsesLegacyIngressWithConfig(s.cfg, body)
 	if err != nil {

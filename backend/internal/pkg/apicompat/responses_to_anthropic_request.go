@@ -25,11 +25,12 @@ func ResponsesToAnthropicRequest(req *ResponsesRequest) (*AnthropicRequest, erro
 	}
 
 	out := &AnthropicRequest{
-		Model:       req.Model,
-		Messages:    messages,
-		Temperature: req.Temperature,
-		TopP:        req.TopP,
-		Stream:      req.Stream,
+		DeepSeekRequestFields: req.objects(),
+		Model:                 req.Model,
+		Messages:              messages,
+		Temperature:           req.Temperature,
+		TopP:                  req.TopP,
+		Stream:                req.Stream,
 	}
 
 	if len(system) > 0 {
@@ -765,6 +766,12 @@ func convertResponsesToAnthropicTools(tools []ResponsesTool) []AnthropicTool {
 	var out []AnthropicTool
 	for _, t := range tools {
 		switch {
+		case t.Type == "deepseek_web_search" || t.Type == "deepseek_read_url":
+			name := t.Name
+			if name == "" {
+				name = t.Type // Messages requires a name for a server tool.
+			}
+			out = append(out, AnthropicTool{Type: t.Type, Name: name, deepSeekDeclaration: t.deepSeekDeclaration})
 		case strings.HasPrefix(t.Type, "web_search"), t.Type == "google_search":
 			out = append(out, AnthropicTool{
 				Type: "web_search_20250305",

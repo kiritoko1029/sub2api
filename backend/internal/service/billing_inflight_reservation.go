@@ -392,6 +392,8 @@ type InflightEstimateRequest struct {
 	// 音频：模式（tts/stt/realtime）与计量单位（百万字符/小时/分钟）。
 	AudioMode  string
 	AudioUnits float64
+	// Standalone DeepSeek tools have fixed billing models and whole-unit estimates.
+	DeepseekTool *DeepseekToolsUsage
 }
 
 // inflightEstimateDeps 两种网关 service 共用的估算依赖。
@@ -504,7 +506,8 @@ func inflightPricingAt(ctx context.Context) time.Time {
 	return timezone.Now()
 }
 
-func (d inflightEstimateDeps) rates(ctx context.Context, apiKey *APIKey, pricingAt time.Time) (text, image float64) {
+// baseRate returns the configured base multiplier without peak-aware adjustments.
+func (d inflightEstimateDeps) baseRate(ctx context.Context, apiKey *APIKey) float64 {
 	rate := 1.0
 	if d.cfg != nil && d.cfg.Default.RateMultiplier > 0 {
 		rate = d.cfg.Default.RateMultiplier
@@ -515,7 +518,11 @@ func (d inflightEstimateDeps) rates(ctx context.Context, apiKey *APIKey, pricing
 			rate = d.userGroupRate(ctx, apiKey.User.ID, *apiKey.GroupID, rate)
 		}
 	}
-	return computePeakAwareMultipliers(apiKey, rate, pricingAt)
+	return rate
+}
+
+func (d inflightEstimateDeps) rates(ctx context.Context, apiKey *APIKey, pricingAt time.Time) (text, image float64) {
+	return computePeakAwareMultipliers(apiKey, d.baseRate(ctx, apiKey), pricingAt)
 }
 
 func tokenCounts(cfg config.InflightReservationConfig, bodyBytes, maxTokens int) (int, int) {
@@ -750,6 +757,13 @@ func (d inflightEstimateDeps) estimateOne(ctx context.Context, apiKey *APIKey, m
 func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req InflightEstimateRequest) (float64, bool) {
 	if apiKey == nil || apiKey.User == nil {
 		return 0, false
+	}
+	if req.DeepseekTool != nil {
+		cost, err := d.billing.calculateDeepseekToolCost(ctx, d.resolver, apiKey, *req.DeepseekTool, d.baseRate(ctx, apiKey))
+		if err != nil {
+			return 0, false
+		}
+		return cost.ActualCost, true
 	}
 	if req.Model == "" || (req.Kind == InflightEstimateAudio && req.AudioUnits <= 0) {
 		// 非计量请求（媒体状态查询、custom-voices 等）：无需预留，也不算「无法定价」。

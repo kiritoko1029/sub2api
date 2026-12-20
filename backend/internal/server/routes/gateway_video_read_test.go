@@ -1406,8 +1406,11 @@ func TestGatewayVideoReadAccountOptInCompositeGuardAndStagedDeleteCleanup(t *tes
 	reqUnknown := httptest.NewRequest(http.MethodDelete, "/v1/files/file-001122334455667788990000", nil)
 	reqUnknown.Header.Set("Authorization", "Bearer sk-video-alice")
 	h.router.ServeHTTP(wUnknownDel, reqUnknown)
-	require.Equal(t, http.StatusNotFound, wUnknownDel.Code)
-	require.Contains(t, wUnknownDel.Body.String(), "Files API is not enabled")
+	// With the video bridge off, composite groups now fall through to the
+	// DeepSeek Files API. This harness has no DeepSeek ownership store, so an
+	// unknown id fails closed with 503 instead of the old video-only 404.
+	require.Equal(t, http.StatusServiceUnavailable, wUnknownDel.Code)
+	require.Contains(t, wUnknownDel.Body.String(), "File ownership store is temporarily unavailable")
 }
 
 func TestGatewayVideoReadModerationBlocksExtractedFramesBeforeSecondTurn(t *testing.T) {

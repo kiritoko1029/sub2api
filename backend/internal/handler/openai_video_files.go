@@ -41,6 +41,13 @@ func (h *OpenAIGatewayHandler) UploadVideoFile(c *gin.Context) {
 		h.errorResponse(c, http.StatusUnauthorized, "authentication_error", "Invalid API key")
 		return
 	}
+	// /v1/files is shared with the DeepSeek Files API (both use multipart
+	// purpose=user_data uploads). Route DeepSeek-owned requests to the Files
+	// handler before applying the OpenAI video staging gate.
+	if h.deepseekFilesTakePrecedence(c, apiKey) {
+		h.DeepseekTools(c, "files_create")
+		return
+	}
 	if h == nil || h.gatewayService == nil || !h.gatewayService.IsCodexVideoReadBridgeEnabledForAPIKey(c.Request.Context(), apiKey) {
 		openaivideo.RejectUnread(c)
 		service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonLocalFeatureGate)
@@ -64,6 +71,11 @@ func (h *OpenAIGatewayHandler) DeleteVideoFile(c *gin.Context) {
 		h.errorResponse(c, http.StatusUnauthorized, "authentication_error", "Invalid API key")
 		return
 	}
+	// DeepSeek groups own the whole /v1/files namespace (Files API).
+	if apiKey.Group != nil && apiKey.Group.Platform == service.PlatformDeepseek {
+		h.DeepseekTools(c, "files_delete/"+c.Param("file_id"))
+		return
+	}
 	if h == nil || h.gatewayService == nil {
 		service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonLocalFeatureGate)
 		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{
@@ -77,6 +89,16 @@ func (h *OpenAIGatewayHandler) DeleteVideoFile(c *gin.Context) {
 	owner, ok := videoCallerOwner(subject, apiKey)
 	store := h.gatewayService.VideoStore()
 	hasStaged := store != nil && store.HasFile(owner, ok, c.Param("file_id"))
+	// Composite groups may use both APIs. A staged video always wins so it can
+	// be cleaned up without a database lookup. Otherwise the Anthropic Files
+	// beta header, or a group without video staging enabled, selects the
+	// DeepSeek Files API; a video-enabled group keeps the previous behavior.
+	if apiKey.Group != nil && apiKey.Group.Platform == service.PlatformComposite && !hasStaged {
+		if service.IsDeepseekFilesAnthropicRequest(c) || !h.gatewayService.IsCodexVideoReadBridgeEnabledForAPIKey(c.Request.Context(), apiKey) {
+			h.DeepseekTools(c, "files_delete/"+c.Param("file_id"))
+			return
+		}
+	}
 	if !hasStaged && !h.gatewayService.IsCodexVideoReadBridgeEnabledForAPIKey(c.Request.Context(), apiKey) {
 		service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonLocalFeatureGate)
 		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{
