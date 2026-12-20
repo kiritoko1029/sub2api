@@ -125,6 +125,8 @@ curl -sSL https://raw.githubusercontent.com/kiritoko1029/sub2api/main/deploy/doc
 
 使用仓库里的配置手动部署时，请 clone fork：`git clone https://github.com/kiritoko1029/sub2api.git`。Apple container 的默认镜像也已指向 `ghcr.io/kiritoko1029/sub2api:latest`（可在 `.env` 中通过 `APPLE_CONTAINER_SUB2API_IMAGE` 覆盖），详见 [APPLE_CONTAINER.md](./APPLE_CONTAINER.md)。
 
-## 当前状态提示
+## 当前发布状态
 
-编写本指南时，fork 尚未发布 GitHub Release，也没有已确认可拉取的 GHCR 镜像。在 fork 发布首个 Release 之前，`docker compose pull ghcr.io/kiritoko1029/sub2api:...` 可能失败，内置检测更新也不会发现新版本。部署前请先查看 fork 的 [Releases](https://github.com/kiritoko1029/sub2api/releases) 和 GHCR Packages 页面，确认目标版本已经发布。
+fork 的首个 Release [v0.2.31](https://github.com/kiritoko1029/sub2api/releases/tag/v0.2.31) 已发布：GitHub Release 包含 linux/darwin 的 amd64、arm64 归档、windows_amd64 归档和 `checksums.txt`；GHCR 包 `ghcr.io/kiritoko1029/sub2api` 可见性为 public，`0.2.31`（多架构索引，amd64 + arm64）及 `latest`、`0.2`、`0` 标签均可匿名拉取，`latest` 当前指向 `0.2.31`。内置的检测更新和回滚也已指向 fork 的 Releases。
+
+首次部署前可先在 [Releases](https://github.com/kiritoko1029/sub2api/releases) 页面确认目标版本，并用 `docker pull ghcr.io/kiritoko1029/sub2api:0.2.31` 验证镜像可拉取；后续版本的发布状态同样以 Releases 和 GitHub Packages 页面为准。
